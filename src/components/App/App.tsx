@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMovies } from '../../services/movieService';
 import type { Movie } from '../../types/movie';
@@ -12,6 +12,8 @@ import css from './App.module.css';
 import ReactPaginateModule from 'react-paginate';
 import type { ReactPaginateProps } from 'react-paginate';
 import type { ComponentType } from 'react';
+import toast, { Toaster } from 'react-hot-toast';
+import MovieModal from '../MovieModal/MovieModal';
 
 type ModuleWithDefault<T> = { default: T };
 
@@ -22,6 +24,7 @@ const ReactPaginate = (
 const App = () => {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
   const {
     data,
@@ -33,25 +36,44 @@ const App = () => {
     queryKey: ['movies', query, page],
     queryFn: () => fetchMovies(query, page),
     enabled: !!query.trim(),
+    placeholderData: (previousData) => previousData,
   });
 
   const movies: Movie[] = data?.results || [];
   const totalPages = data?.total_pages || 0;
 
+  // 🔥 Toast для відсутності результатів (через useEffect)
+  useEffect(() => {
+    if (!isLoading && !isError && query && movies.length === 0) {
+      toast.error(`No movies found for "${query}"`);
+    }
+  }, [isLoading, isError, query, movies.length]);
+
   const handleSearch = (searchQuery: string) => {
     setQuery(searchQuery);
-    setPage(1); // ← скидаємо на першу сторінку при новому пошуку
+    setPage(1);
+    setSelectedMovie(null);
   };
 
-  // 🔥 Обробник зміни сторінки
   const handlePageChange = ({ selected }: { selected: number }) => {
-    setPage(selected + 1); // ← react-paginate рахує з 0, а API з 1
+    setPage(selected + 1);
+    setSelectedMovie(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectMovie = (movie: Movie) => {
+    setSelectedMovie(movie);
+  };
+
+  const handleCloseModal = () => {
+    setSelectedMovie(null);
   };
 
   return (
     <div className={css.app}>
-      <SearchBar onSearch={handleSearch} />
+      <Toaster position="top-right" />
+      
+      <SearchBar onSubmit={handleSearch} />
       
       <main className={css.main}>
         {(isLoading || isFetching) && <Loader />}
@@ -60,15 +82,10 @@ const App = () => {
           <ErrorMessage message={error instanceof Error ? error.message : 'Failed to fetch movies'} />
         )}
         
-        {!isLoading && !isError && query && movies.length === 0 && (
-          <p className={css.noResults}>No movies found for "{query}"</p>
-        )}
-        
         {!isLoading && !isError && movies.length > 0 && (
           <>
-            <MovieGrid movies={movies} />
+            <MovieGrid movies={movies} onSelect={handleSelectMovie} />
             
-            {/* 🔥 ПАГІНАЦІЯ - показуємо тільки якщо сторінок > 1 */}
             {totalPages > 1 && (
               <ReactPaginate
                 pageCount={totalPages}
@@ -83,6 +100,10 @@ const App = () => {
               />
             )}
           </>
+        )}
+        
+        {selectedMovie && (
+          <MovieModal movie={selectedMovie} onClose={handleCloseModal} />
         )}
       </main>
     </div>

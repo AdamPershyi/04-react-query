@@ -1,17 +1,24 @@
 import { useState } from 'react';
+import toast from 'react-hot-toast';  // ← додаємо імпорт
 import css from './SearchBar.module.css';
 
 interface SearchBarProps {
-  onSearch: (query: string) => void;
+  onSubmit: (query: string) => void;  // ← onSearch → onSubmit
 }
 
-const SearchBar = ({ onSearch }: SearchBarProps) => {
+const SearchBar = ({ onSubmit }: SearchBarProps) => {
   const [query, setQuery] = useState('');
 
   const handleSubmit = (formData: FormData) => {
     const searchQuery = formData.get('query') as string;
-    if (!searchQuery?.trim()) return;
-    onSearch(searchQuery.trim());
+    
+    // 🔥 Додаємо перевірку та toast
+    if (!searchQuery?.trim()) {
+      toast.error('Please enter a search term');
+      return;
+    }
+    
+    onSubmit(searchQuery.trim());
     setQuery('');
   };
 
